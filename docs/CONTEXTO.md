@@ -223,7 +223,7 @@ Declarados: `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `INTERNET`. **No s
 - Renombrar o mover una carpeta cambia primero Room y luego el MediaStore foto por foto, sin transacción. Si Android mata el proceso a la mitad, la ruta física y la lógica pueden quedar desfasadas.
 - Los avisos de eventos (por ejemplo "no se pudo guardar") solo se ven si la pantalla de captura sigue abierta.
 - Procesar fotos de 50 MP es el caso más pesado: **no se probó en el equipo**.
-- La migración de Room v1 a v2 no se probó con datos reales.
+- Las migraciones de Room (v1 a v2 a v3) se probaron en la JVM con bases sintéticas (`MigrationTest`), no en un teléfono con datos reales.
 - Sobre fondos totalmente blancos y brillantes, la marca sin panel se lee menos (se mitigó con sombra y texto blanco más grueso).
 
 ## 14. Historial de versiones
