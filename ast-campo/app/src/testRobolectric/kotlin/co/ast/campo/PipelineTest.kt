@@ -324,6 +324,27 @@ class PipelineTest {
         assertEquals(TempSource.NONE, r.temperature.source)
         assertEquals(1, gallery.items.size) // la foto sí quedó guardada
     }
+    @Test fun notesAreSavedHiddenAndNeverTouchTheImageFile() = runBlocking {
+        val folder = makeFolders()
+        val photo = processor(FakeLocation(fix())).process(pending(cameraJpeg(), folder)).photo
+        val item = gallery.items.values.single()
+        val before = item.file.readBytes().contentHashCode()
+
+        assertEquals("Fuga de aceite", repo.setNote(photo.id, "  Fuga de aceite \n"))
+        assertEquals("Fuga de aceite", db.photos().get(photo.id)!!.note)
+        // la nota no se escribe en la imagen ni en su EXIF
+        assertEquals(before, item.file.readBytes().contentHashCode())
+        val exif = androidx.exifinterface.media.ExifInterface(item.file.absolutePath)
+        assertNull(exif.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_USER_COMMENT))
+
+        // la nota sobrevive a renombrar la carpeta (la foto se mueve de ruta)
+        val tests = db.folders().getAll().first { it.name == "Pruebas eléctricas" }
+        repo.renameFolder(tests.id, "Ensayos")
+        assertEquals("Fuga de aceite", db.photos().get(photo.id)!!.note)
+        // vacía = sin nota
+        assertNull(repo.setNote(photo.id, "   "))
+        assertNull(db.photos().get(photo.id)!!.note)
+    }
 }
 
 private object FakePlaceProvider : co.ast.campo.place.PlaceProvider {

@@ -154,7 +154,9 @@ fun SettingsScreen(vm: SettingsVM, onBack: () -> Unit) {
             Text(
                 "Sin anuncios, sin cuentas, sin analítica. Las fotos nunca salen del teléfono; solo se envían a internet las " +
                     "coordenadas: redondeadas a ~1 km a Open-Meteo para la temperatura y, si activas \"Lugar\", exactas al " +
-                    "servicio de ubicación de Google para el nombre del sitio.",
+                    "servicio de ubicación de Google para el nombre del sitio. Las notas se guardan solo en la app; el dictado " +
+                    "por voz lo hace el servicio de voz del teléfono (Google o Samsung), que según su configuración puede enviar " +
+                    "el audio a sus servidores.",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.size(24.dp))

@@ -3,8 +3,8 @@
 Documento para que otra persona, otra sesión de Claude o la app de presupuesto de A.S.T. puedan entender, reutilizar o integrar esta app sin haber visto la conversación en la que se construyó. Cuando algo **no está verificado**, se dice. No incluye ninguna contraseña.
 
 - Repositorio: `arrietasolucionestecnologicas-oss/caldera` (público). La app está en `ast-campo/`. El repositorio también contiene un PWA ajeno a esta app (`index.html`, `simulador.js`, `sw.js`, `manifest.json`) que no se tocó y que se publica con GitHub Pages desde `main`.
-- Versión actual: **1.3.3** (`versionCode` 7). APK firmado en `releases/AST-Campo-v1.3.3.apk`.
-- Descarga: `https://raw.githubusercontent.com/arrietasolucionestecnologicas-oss/caldera/main/releases/AST-Campo-v1.3.3.apk`
+- Versión actual: **1.4.0** (`versionCode` 8). APK firmado en `releases/AST-Campo-v1.4.0.apk`.
+- Descarga: `https://raw.githubusercontent.com/arrietasolucionestecnologicas-oss/caldera/main/releases/AST-Campo-v1.4.0.apk`
 - Ramas: trabajo en `ccr-ee567c0a-q1wdt0`; lo publicado está también en `main`.
 
 ---
@@ -30,8 +30,9 @@ Principios pedidos:
 5. **Nombre de archivo** con la ruta y el número de foto de esa carpeta: `Granja Solar X_Pruebas eléctricas_CT 5_001.jpg`.
 6. **Copia original sin marca** (activada por defecto) en el almacenamiento privado de la app.
 7. **EXIF** de la foto final: GPS, fecha y hora originales, orientación, datos técnicos de la cámara y descripción (ruta en ASCII).
-8. **Visor** con zoom, detalles, mover, eliminar, compartir y "Original".
-9. **Ajustes**: marca de agua, plantilla de subestación, proveedor de temperatura, copia original, tema (oscuro o claro de alto contraste).
+8. **Notas ocultas por foto** (`ui/NoteSheet.kt`, `core/NoteText.kt`): texto de hasta 4.000 caracteres, escrito o dictado. El dictado usa `RecognizerIntent.ACTION_RECOGNIZE_SPEECH` (es-CO) del propio teléfono, sin permiso de micrófono para la app; cada dictado se agrega como línea nueva. La nota **no se escribe en la imagen ni en el EXIF**, no sale al compartir y se guarda al cerrar la hoja. Se edita desde el botón "Nota" del visor o "Nota o voz" de la captura; la cuadrícula marca las fotos que tienen nota. El audio del dictado puede salir a los servidores del servicio de voz del teléfono (no verificado). Sin internet, el dictado depende del idioma descargado en el teléfono (no verificado).
+9. **Visor** con zoom, detalles (incluye la nota), mover, eliminar, compartir y "Original".
+10. **Ajustes**: marca de agua, plantilla de subestación, proveedor de temperatura, copia original, tema (oscuro o claro de alto contraste).
 
 No hay: Fase 2 (importar fotos de la Cámara Samsung, exportar ZIP/PDF, notas por foto, búsqueda por fecha), sincronización, copia de seguridad, multiusuario ni nube.
 
@@ -74,7 +75,7 @@ Todo está en `ast-campo/app/src/main/kotlin/co/ast/campo/`.
 - `Bounded.kt`: `awaitBounded()` espera un máximo una consulta de red y la deja terminar en segundo plano.
 
 **`data/`**
-- `Database.kt`: entidades `FolderEntity` y `PhotoEntity`, DAOs, `AstDatabase` versión 2 con migración 1→2.
+- `Database.kt`: entidades `FolderEntity` y `PhotoEntity`, DAOs, `AstDatabase` versión 3 con migraciones 1→2 y 2→3 (solo `ALTER TABLE ... ADD COLUMN`; nunca se usa borrado destructivo).
 - `Settings.kt`: `SettingsRepository` (SharedPreferences `ast_settings` con `StateFlow`), también caché de temperatura y de lugar, último destino por proyecto y temperatura manual con caducidad de 3 h.
 - `AstRepository.kt`: operaciones de carpetas y fotos; la ruta lógica es la ruta física, así que renombrar o mover reubica cada foto en MediaStore y en la copia original.
 
@@ -100,9 +101,9 @@ Las interfaces `Gallery`, `LocationSource`, `PlaceProvider` y `WeatherProvider` 
 
 `folders`: `id` (autogenerado), `parentId` (nulo = proyecto), `name` (ya sanitizado), `createdAt`. Índice en `parentId`.
 
-`photos`: `id`, `folderId`, `mediaUri` (content://media/...), `displayName`, `takenAt`, `latitude`, `longitude`, `accuracyM`, `temperatureC`, `temperatureSource` (`MANUAL`, `NETWORK`, `CACHE`, `NONE`), `originalPath` (ruta absoluta de la copia sin marca, si hay), `width`, `height`, `sizeBytes`, `place` (agregada en la v2). Índice en `folderId`. Sin claves foráneas: los borrados de carpeta se hacen a mano en `AstRepository`.
+`photos`: `id`, `folderId`, `mediaUri` (content://media/...), `displayName`, `takenAt`, `latitude`, `longitude`, `accuracyM`, `temperatureC`, `temperatureSource` (`MANUAL`, `NETWORK`, `CACHE`, `NONE`), `originalPath` (ruta absoluta de la copia sin marca, si hay), `width`, `height`, `sizeBytes`, `place` (agregada en la v2), `note` (agregada en la v3; nota oculta del usuario, solo en la app). Índice en `folderId`. Sin claves foráneas: los borrados de carpeta se hacen a mano en `AstRepository`.
 
-Migración 1→2: `ALTER TABLE photos ADD COLUMN place TEXT`. **No verificada en un dispositivo con datos reales de la v1.0**; en las pruebas de integración solo se usa la base en memoria.
+Migraciones: 1→2 `ALTER TABLE photos ADD COLUMN place TEXT`; 2→3 `ALTER TABLE photos ADD COLUMN note TEXT`. `MigrationTest` (Robolectric) crea bases con la estructura exacta de la v1 y de la v2 (leída de `app/schemas/*.json`), las llena con proyectos y fotos, abre con la versión actual y comprueba que no se pierde nada. **No se probó en un teléfono con datos reales.** Regla: cada cambio de esquema exige subir `version`, agregar la migración a `ALL_MIGRATIONS`, conservar el JSON de esquema exportado y ampliar `MigrationTest`.
 
 **SharedPreferences.**
 - `ast_settings`: ajustes de marca (`wm_route`, `wm_dt`, `wm_coords`, `wm_temp`, `wm_place`, `wm_bg`, `wm_corner`, `wm_size`, `wm_opacity`), `save_original`, `theme`, `weather_mode`, `weather_key`, `substation_template`, último destino `dest_<projectId>`, temperatura manual con hora, caché de temperatura (`tc_*`) y de lugar (`pc_*`).
@@ -180,7 +181,8 @@ Declarados: `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `INTERNET`. **No s
 
 - Temperatura: coordenadas redondeadas (~1 km) a Open-Meteo.
 - Lugar (si está activo): coordenadas exactas al servicio de ubicación de Google.
-- Nada más. Las fotos, los nombres de proyectos y los datos de la app no se envían a ningún lado.
+- Dictado de notas (si se usa): el audio lo procesa el servicio de voz del teléfono (Google o Samsung), que según su configuración puede enviarlo a sus servidores.
+- Nada más. Las fotos, los nombres de proyectos, las notas y los datos de la app no se envían a ningún lado desde AST Campo.
 
 ## 10. Compilar, firmar, publicar
 
@@ -235,6 +237,7 @@ Declarados: `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `INTERNET`. **No s
 | 1.3.1 | Sin ningún texto de A.S.T. en la foto (se quita el campo de empresa y el EXIF "Software") |
 | 1.3.2 | Ícono de cámara con el rayo de A.S.T. en el lente |
 | 1.3.3 | Guardado sin esperas (consultas acotadas y precargadas) y estado claro junto al botón |
+| 1.4.0 | Notas ocultas por foto (escritas o dictadas por voz); Room v3 con migración |
 
 Revisión independiente del código (11 hallazgos) en la v1.1: se corrigieron la pérdida de fotos si el proceso muere (cola persistente), coordenadas viejas (ventana de 60 s), carpetas huérfanas al eliminar, permiso de ubicación obsoleto, caducidad de la temperatura manual, fallo de EXIF que descartaba la marca, doble toque en la cámara, excepciones de MediaStore, avisos que se encolaban y zoom bloqueado en el visor.
 

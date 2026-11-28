@@ -6,6 +6,7 @@ import co.ast.campo.core.FolderTemplates
 import co.ast.campo.core.FolderTree
 import co.ast.campo.core.MediaPaths
 import co.ast.campo.core.NameSanitizer
+import co.ast.campo.core.NoteText
 import co.ast.campo.media.Gallery
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -127,6 +128,13 @@ class AstRepository(
         if (!relocate(p, destFolderId, segments)) {
             throw UserError("No se pudo mover la foto. Si la app se reinstaló con otra firma, Android ya no le permite modificarla.")
         }
+    }
+
+    /** Guarda (o borra, si queda vacía) la nota de una foto. Devuelve el texto guardado. */
+    suspend fun setNote(photoId: Long, raw: String?): String? {
+        val note = NoteText.normalize(raw)
+        photoDao.setNote(photoId, note)
+        return note
     }
 
     suspend fun deletePhoto(photoId: Long) = withContext(Dispatchers.IO) {

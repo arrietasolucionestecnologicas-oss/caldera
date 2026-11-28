@@ -32,6 +32,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.GpsFixed
@@ -158,6 +159,7 @@ fun CaptureScreen(vm: CaptureVM, onBack: () -> Unit, onOpenPhoto: (folderId: Lon
     var picking by remember { mutableStateOf(false) }
     var editingTemp by remember { mutableStateOf(false) }
     var confirmUndo by remember { mutableStateOf(false) }
+    var noting by remember { mutableStateOf(false) }
 
     fun takePhoto() {
         if (cameraBusy) return // un doble toque no debe abrir dos cámaras
@@ -245,35 +247,54 @@ fun CaptureScreen(vm: CaptureVM, onBack: () -> Unit, onOpenPhoto: (folderId: Lon
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val p = lastPhoto
-                    if (p != null) {
-                        MediaThumbnail(
-                            uri = p.mediaUri, sizePx = 320, description = "Última foto: toca para revisarla",
-                            modifier = Modifier.size(96.dp).clip(RoundedCornerShape(12.dp)).clickable { onOpenPhoto(p.folderId, p.id) },
-                        )
-                    } else {
-                        Box(Modifier.size(96.dp), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Filled.CameraAlt, null, tint = MaterialTheme.colorScheme.outline)
+                val p = lastPhoto
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (p != null) {
+                            MediaThumbnail(
+                                uri = p.mediaUri, sizePx = 320, description = "Última foto: toca para revisarla",
+                                modifier = Modifier.size(96.dp).clip(RoundedCornerShape(12.dp)).clickable { onOpenPhoto(p.folderId, p.id) },
+                            )
+                        } else {
+                            Box(Modifier.size(96.dp), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Filled.CameraAlt, null, tint = MaterialTheme.colorScheme.outline)
+                            }
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                if (p != null) "Toca la foto para revisarla" else "Aún no hay fotos en esta sesión",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Text(
+                                "Sesión: " + fotosLabel(sessionCount), color = MaterialTheme.colorScheme.secondary,
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            if (p?.note != null) {
+                                Text("Con nota", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelLarge)
+                            }
                         }
                     }
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(if (p != null) "Toca la foto para revisarla" else "Aún no hay fotos en esta sesión", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            "Sesión: " + fotosLabel(sessionCount), color = MaterialTheme.colorScheme.secondary,
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                    }
                     if (p != null) {
-                        OutlinedButton(
-                            onClick = { confirmUndo = true }, shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary),
-                            modifier = Modifier.height(52.dp),
-                        ) {
-                            Icon(Icons.Filled.Undo, null, tint = MaterialTheme.colorScheme.secondary)
-                            Spacer(Modifier.width(6.dp))
-                            Text("Deshacer", color = MaterialTheme.colorScheme.secondary)
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(
+                                onClick = { noting = true }, shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary),
+                                modifier = Modifier.weight(1f).height(56.dp),
+                            ) {
+                                Icon(Icons.Filled.EditNote, null, tint = MaterialTheme.colorScheme.secondary)
+                                Spacer(Modifier.width(6.dp))
+                                Text(if (p.note != null) "Ver nota" else "Nota o voz", color = MaterialTheme.colorScheme.secondary)
+                            }
+                            OutlinedButton(
+                                onClick = { confirmUndo = true }, shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                modifier = Modifier.weight(1f).height(56.dp),
+                            ) {
+                                Icon(Icons.Filled.Undo, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Spacer(Modifier.width(6.dp))
+                                Text("Deshacer", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
                 }
@@ -301,6 +322,14 @@ fun CaptureScreen(vm: CaptureVM, onBack: () -> Unit, onOpenPhoto: (folderId: Lon
             onAuto = { editingTemp = false; vm.setManualTemperature(null) },
             onDismiss = { editingTemp = false },
         )
+    }
+    if (noting) {
+        lastPhoto?.let { p ->
+            NoteSheet(
+                title = "Nota de la última foto", initial = p.note.orEmpty(),
+                onSave = vm::saveNoteForLast, onDismiss = { noting = false },
+            )
+        } ?: run { noting = false }
     }
     if (confirmUndo) {
         ConfirmDialog(

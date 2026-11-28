@@ -231,6 +231,16 @@ class CaptureVM(app: AstApp, private val handle: SavedStateHandle, initialFolder
         return app.captureManager.prepare(dest.value, _manualTemp.value)
     }
 
+    /** Guarda la nota de la última foto y deja la copia local al día (la pantalla la lee de aquí). */
+    fun saveNoteForLast(text: String) {
+        val p = _lastPhoto.value ?: return
+        run(durable = true) {
+            val saved = repo.setNote(p.id, text)
+            if (_lastPhoto.value?.id == p.id) _lastPhoto.value = p.copy(note = saved)
+            if (saved == null) "Nota borrada" else "Nota guardada"
+        }
+    }
+
     fun undoLast() {
         val p = _lastPhoto.value ?: return
         run {
@@ -256,6 +266,11 @@ class ViewerVM(app: AstApp, val folderId: Long) : BaseVM(app) {
         repo.deletePhoto(photoId)
         onDone()
         "Foto eliminada"
+    }
+
+    fun saveNote(photoId: Long, text: String) = run(durable = true) {
+        repo.setNote(photoId, text)
+        "Nota guardada"
     }
 
     fun move(photoId: Long, destFolderId: Long) = run(durable = true) {

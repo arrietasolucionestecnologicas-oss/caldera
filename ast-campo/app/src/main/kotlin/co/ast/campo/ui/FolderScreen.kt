@@ -3,6 +3,7 @@
 package co.ast.campo.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Card
@@ -273,8 +275,17 @@ private fun SubfolderRow(
 
 @Composable
 private fun PhotoTile(photo: PhotoEntity, onClick: () -> Unit) {
-    MediaThumbnail(
-        uri = photo.mediaUri, sizePx = 360, description = photo.displayName,
-        modifier = Modifier.aspectRatio(1f).clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick),
-    )
+    androidx.compose.foundation.layout.Box(Modifier.aspectRatio(1f).clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick)) {
+        MediaThumbnail(
+            uri = photo.mediaUri, sizePx = 360, description = photo.displayName,
+            modifier = Modifier.fillMaxSize(),
+        )
+        if (photo.note != null) { // solo una marca: el texto de la nota no se ve en la cuadrícula
+            androidx.compose.material3.Icon(
+                Icons.Filled.EditNote, contentDescription = "Tiene nota", tint = androidx.compose.ui.graphics.Color.White,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).size(22.dp)
+                    .background(androidx.compose.ui.graphics.Color(0xAA0A1F44), RoundedCornerShape(6.dp)).padding(2.dp),
+            )
+        }
+    }
 }

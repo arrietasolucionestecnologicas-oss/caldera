@@ -26,11 +26,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.automirrored.filled.DriveFileMove
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Photo
 import androidx.compose.material.icons.filled.PhotoLibrary
@@ -104,6 +106,7 @@ private fun ViewerContent(vm: ViewerVM, list: List<PhotoEntity>, startPhotoId: L
     var details by remember { mutableStateOf(false) }
     var moving by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
+    var noting by remember { mutableStateOf(false) }
     // Si la foto con zoom desaparece (borrada o movida) no debe quedar bloqueado el deslizamiento.
     LaunchedEffect(photo.id) { zoomed = false }
     val hasOriginal = photo.originalPath?.let { File(it).exists() } == true
@@ -128,6 +131,7 @@ private fun ViewerContent(vm: ViewerVM, list: List<PhotoEntity>, startPhotoId: L
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
                 ActionButton("Mover", Icons.AutoMirrored.Filled.DriveFileMove) { moving = true }
+                ActionButton("Nota", Icons.Filled.EditNote, badge = photo.note != null) { noting = true }
                 ActionButton("Compartir", Icons.Filled.Share) { share(ctx, photo) }
                 ActionButton(
                     if (originalFor == photo.id) "Con marca" else "Original",
@@ -174,6 +178,12 @@ private fun ViewerContent(vm: ViewerVM, list: List<PhotoEntity>, startPhotoId: L
             )
         }
     }
+    if (noting) {
+        NoteSheet(
+            title = "Nota de la foto", initial = photo.note.orEmpty(),
+            onSave = { vm.saveNote(photo.id, it) }, onDismiss = { noting = false },
+        )
+    }
     if (deleting) {
         ConfirmDialog(
             title = "Eliminar foto", text = "Se borrará de la Galería y de la app, junto con su copia original. No se puede deshacer.",
@@ -184,13 +194,20 @@ private fun ViewerContent(vm: ViewerVM, list: List<PhotoEntity>, startPhotoId: L
 }
 
 @Composable
-private fun ActionButton(label: String, icon: ImageVector, enabled: Boolean = true, tint: Color = Color.White, onClick: () -> Unit) {
+private fun ActionButton(
+    label: String, icon: ImageVector, enabled: Boolean = true, tint: Color = Color.White, badge: Boolean = false, onClick: () -> Unit,
+) {
     val color = if (enabled) tint else Color(0xFF5B6678)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-        modifier = Modifier.heightIn(min = 64.dp).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 14.dp, vertical = 6.dp),
+        modifier = Modifier.heightIn(min = 64.dp).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 8.dp, vertical = 6.dp),
     ) {
-        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(26.dp))
+        Box {
+            Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(26.dp))
+            if (badge) { // punto cian: esta foto tiene una nota (el texto no se muestra hasta tocar "Nota")
+                Box(Modifier.align(Alignment.TopEnd).size(9.dp).background(AstColors.Cyan, CircleShape))
+            }
+        }
         Text(label, color = color, style = MaterialTheme.typography.labelMedium)
     }
 }
@@ -229,6 +246,7 @@ private fun DetailsContent(p: PhotoEntity, tree: FolderTree?) {
         DetailRow("Temperatura", (p.temperatureC?.let { WatermarkFormatter.temperature(it) } ?: "--") + "  ($tempSource)")
         DetailRow("Resolución", "${p.width} × ${p.height}  (${"%.1f".format(SpanishCo, p.width * p.height / 1_000_000.0)} MP)")
         DetailRow("Tamaño", "%.1f MB".format(SpanishCo, p.sizeBytes / 1_048_576.0))
+        p.note?.let { DetailRow("Nota", it) }
         DetailRow("Copia original", if (p.originalPath != null) "Guardada (sin marca)" else "No guardada")
         DetailRow("Archivo", p.displayName)
         Spacer(Modifier.size(12.dp))

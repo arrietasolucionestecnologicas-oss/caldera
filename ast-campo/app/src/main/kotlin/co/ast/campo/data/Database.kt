@@ -45,6 +45,8 @@ data class PhotoEntity(
     val sizeBytes: Long,
     /** Nombre del sitio (geocodificación) al momento de la foto, si se obtuvo. */
     val place: String? = null,
+    /** Nota oculta del usuario (escrita o dictada). Vive solo en la app: no va en la imagen ni en el EXIF. */
+    val note: String? = null,
 )
 
 data class FolderPhotoStat(val folderId: Long, val photoCount: Int, val lastAt: Long)
@@ -88,13 +90,16 @@ interface PhotoDao {
     @Query("SELECT displayName FROM photos WHERE folderId = :folderId")
     suspend fun names(folderId: Long): List<String>
 
+    @Query("UPDATE photos SET note = :note WHERE id = :id")
+    suspend fun setNote(id: Long, note: String?)
+
     @Update suspend fun update(photo: PhotoEntity)
 
     @Query("DELETE FROM photos WHERE id IN (:ids)")
     suspend fun deleteAll(ids: List<Long>)
 }
 
-@Database(entities = [FolderEntity::class, PhotoEntity::class], version = 2, exportSchema = true)
+@Database(entities = [FolderEntity::class, PhotoEntity::class], version = 3, exportSchema = true)
 abstract class AstDatabase : RoomDatabase() {
     abstract fun folders(): FolderDao
     abstract fun photos(): PhotoDao
@@ -102,7 +107,7 @@ abstract class AstDatabase : RoomDatabase() {
     companion object {
         fun create(context: Context): AstDatabase =
             Room.databaseBuilder(context.applicationContext, AstDatabase::class.java, "ast_campo.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(*ALL_MIGRATIONS)
                 .build()
 
         /** v1.1: agrega el nombre del lugar a cada foto (las fotos de la v1.0 quedan sin lugar). */
@@ -111,5 +116,15 @@ abstract class AstDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE photos ADD COLUMN place TEXT")
             }
         }
+
+        /** v1.4: agrega la nota de cada foto. */
+        val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE photos ADD COLUMN note TEXT")
+            }
+        }
+
+        /** Todas las migraciones, en orden. Nunca se usa borrado destructivo: los datos del usuario se conservan. */
+        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
     }
 }
